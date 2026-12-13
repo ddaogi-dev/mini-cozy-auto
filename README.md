@@ -82,6 +82,7 @@
 - 게임 창 최소화하면 화면을 못 봐서 안 돼요. 다른 창 뒤에 깔아두는 건 괜찮아요
 - 화면 잠겨 있으면 안 됩니다
 - 직접 우클릭해서 꺼내놓고 안 주운 상자는 안 주워요
+- 방마다 상자 떨어지는 위치가 다를 수 있어요. 택배를 꺼냈는데 상자를 못 찾으면 알림이 뜨니까, 그때 상자가 바닥에 있는 상태로 테스트 캡처 찍어서 댓글로 보내주세요
 - 턴테이블을 눌러도 반응이 없으면 위치 다시 잡으라고 알림 떠요
 - 지울 때는 폴더째 지우면 끝이에요
 
@@ -173,6 +174,7 @@ It doesn't add itself to startup. If you want that, press Win+R, type shell:star
 - If the game is minimized it can't see the screen. Behind other windows is fine
 - Won't work while your screen is locked
 - Boxes you released yourself and left lying around won't get picked up
+- Boxes may land in different spots in different rooms. If it releases a delivery but can't find the boxes, you'll get a notice. Please take a Test capture with the boxes on the floor and post it in the comments
 - If the turntable doesn't respond to clicks, it'll remind you to redo the positions
 - To uninstall, just delete the folder
 

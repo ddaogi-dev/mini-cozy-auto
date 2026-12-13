@@ -147,6 +147,7 @@ static class T
         { "logTT",        new[] { "Turntable: {0} clicks -> {1} notes", "턴테이블 클릭 {0}회 → 음표 {1}개" } },
         { "logInterrupt", new[] { "Mouse moved -> turntable stopped", "마우스 움직임 감지 → 턴테이블 중단" } },
         { "warnTT",       new[] { "Turntable didn't respond to clicks ({0}x) - check its position", "턴테이블이 클릭에 반응이 없음 ({0}회) - 턴테이블 위치 다시 잡아줘" } },
+        { "warnBox",      new[] { "Released the delivery but couldn't find the boxes - send a Test capture with boxes on the floor", "택배를 꺼냈는데 상자를 못 찾음 - 상자 떨어진 상태로 테스트 캡처 보내줘" } },
         { "logOpened",    new[] { "Opened {0} delivery box(es)", "택배 {0}개 열었음" } },
         { "logPaused",    new[] { "Paused", "일시정지" } },
         { "logResumed",   new[] { "Resumed", "다시 시작" } },
@@ -476,8 +477,11 @@ static class Game
     }
 
     // 택배: 게이지 초록이면 우클릭 → 상자 클릭
+    public static bool BoxMissed;   // 우클릭은 했는데 상자를 못 찾음 (상자 범위 밖에 떨어졌을 가능성)
+
     public static int Collect(Rectangle p, Action<string> log)
     {
+        BoxMissed = false;
         Frame before = Shot(p);
         if (!GaugeGreen(before)) return 0;
         long lp = GameLog.Mark();
@@ -500,7 +504,9 @@ static class Game
             int opened = GameLog.Count(txt, "박스를 열었습니다");
             Match lv = Regex.Match(txt, "현재레벨 : (\\d+)", RegexOptions.RightToLeft);
             if (opened > 0) log(T.F("logOpened", opened) + (lv.Success ? " (Lv." + lv.Groups[1].Value + ")" : ""));
+            else BoxMissed = true;
         }
+        else if (clicks == 0) BoxMissed = true;
         return clicks;
     }
 
@@ -570,6 +576,7 @@ class Engine
     bool needDelivery;
     int ttZero;
     public string LastMsg = "", Warn = "";
+    string ttWarn = "";
     public Action<string> OnWarn;
     readonly object logLock = new object();
 
@@ -682,6 +689,13 @@ class Engine
         if (doDel)
         {
             if (boxClicks > 0) Log(T.F("logBoxes", boxClicks));
+            if (!Game.BoxMissed && boxClicks > 0 && Warn == T.S("warnBox")) Warn = "";
+            if (Game.BoxMissed)
+            {
+                string w = T.S("warnBox");
+                Warn = w; Log("!!! " + w);
+                if (OnWarn != null) OnWarn(w);
+            }
             needDelivery = false;
             NextDelivery = DateTime.Now.AddSeconds(Settings.CheckSeconds);
         }
@@ -706,10 +720,10 @@ class Engine
             {
                 string w = T.F("warnTT", ttZero);
                 bool isNew = Warn == "";
-                Warn = w; Log("!!! " + w);
+                Warn = w; ttWarn = w; Log("!!! " + w);
                 if (isNew && OnWarn != null) OnWarn(w);
             }
-            else Warn = "";
+            else if (ttWarn != "" && Warn == ttWarn) { Warn = ""; ttWarn = ""; }
         }
     }
 }
