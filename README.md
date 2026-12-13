@@ -14,7 +14,7 @@
 
 이런 거 올리면 다들 제일 먼저 의심하실 것 같아서 따로 적어요.
 
-**게임 화면 보고 클릭하는 거 말고는 진짜 아무것도 안 합니다.** 인터넷 연결하는 코드 자체가 없고, 게임 파일이나 메모리도 안 건드리고, 레지스트리도 안 건드리고, 관리자 권한도 안 씁니다.
+**게임 화면 보고 클릭하는 거 말고는 진짜 아무것도 안 합니다.** 인터넷 연결하는 코드 자체가 없고, 게임 세이브나 메모리도 안 건드리고, 레지스트리도 안 건드리고, 관리자 권한도 안 씁니다.
 
 그래도 말로만 하면 못 믿으실 테니까 exe 말고 **소스 코드 그대로** 올렸어요. 메모장으로 열어서 보시고 괜찮다 싶으면 그때 직접 빌드해서 쓰시면 됩니다.
 
@@ -24,6 +24,7 @@
 - 게임 화면 캡처해서 색 확인 (게이지 초록인지, 음표 숫자 바뀌었는지, 상자 나왔는지). 캡처는 메모리에서만 쓰고 저장 안 해요. 테스트 캡처 버튼 누를 때만 사진 하나 저장됨
 - 게임 창 클릭
 - 게임 창 앞으로 띄울 때 Alt 키 한 번 누름 (윈도우가 이거 안 하면 창 전환을 막아서요)
+- 게임이 원래 남기는 로그 파일(Player.log) 읽기. 읽기만 하고 수정은 안 해요. 턴테이블 음표가 몇 개 나왔는지, 다 받았는지 확인하는 용도예요
 - 마지막으로 마우스/키보드 쓴 시간만 확인. 뭘 눌렀는지는 모릅니다. 키로거 아니에요
 - 설정이랑 로그 파일은 프로그램 폴더 안에만 저장
 
@@ -67,7 +68,7 @@
 설정은 바꾸면 바로 저장돼요.
 
 - 택배 확인 주기: 기본 30분
-- 턴테이블 주기: 기본 25분. 제가 로그 찍어보니까 음표가 1분에 1개씩 쌓이고 30개쯤에서 더 안 쌓이더라고요. 그래서 25분으로 해놨어요
+- 턴테이블 주기: 기본 25분. 게임 로그 보니까 음표가 1분에 1개씩, 최대 30개까지 쌓여요. 그래서 여유 있게 25분으로 해놨어요
 - PC 안 쓸 때 대기: 기본 90초. 이 시간 동안 마우스 키보드 안 만지면 그때 움직여요
 - 전체화면 중에도 받기: 기본은 꺼져 있어요. 켜면 유튜브 전체화면 보는 중에도 받는데 영상이 1~2초 끊겨요
 - X 누르면 트레이로: 끄면 X가 그냥 종료됩니다
@@ -81,7 +82,7 @@
 - 게임 창 최소화하면 화면을 못 봐서 안 돼요. 다른 창 뒤에 깔아두는 건 괜찮아요
 - 화면 잠겨 있으면 안 됩니다
 - 직접 우클릭해서 꺼내놓고 안 주운 상자는 안 주워요
-- 턴테이블에서 2번 연속 음표 0개 나오면 위치 다시 잡으라고 알림 떠요
+- 턴테이블을 눌러도 반응이 없으면 위치 다시 잡으라고 알림 떠요
 - 지울 때는 폴더째 지우면 끝이에요
 
 안 되거나 이상하게 클릭하면 위치 설정 다시 하고 테스트 캡처로 확인해보세요. 빌드 에러 나면 댓글로 에러 내용 남겨주시면 봐드릴게요.
@@ -104,7 +105,7 @@ This is just a personal fan-made tool. Not affiliated with the developers (Tesse
 
 Figured this would be everyone's first question, so here's the deal.
 
-**It doesn't do anything except look at the game screen and click on it.** There's no internet code at all. It doesn't touch game files or memory, doesn't touch the registry, and doesn't need admin rights.
+**It doesn't do anything except look at the game screen and click on it.** There's no internet code at all. It doesn't touch your save or game memory, doesn't touch the registry, and doesn't need admin rights.
 
 I know "trust me" doesn't mean much, so I'm sharing the **source code** instead of an exe. Open it in Notepad, have a look, and only build it if you're happy with it.
 
@@ -114,6 +115,7 @@ Here's everything it does:
 - Captures the game screen to check colors (is the gauge green, did the note count change, did boxes show up). Captures stay in memory and aren't saved, except when you press Test capture
 - Clicks on the game window
 - Taps the Alt key once when bringing the game to the front (Windows blocks window switching otherwise)
+- Reads the log file the game already writes (Player.log). Read-only, never modified. It's used to count how many turntable notes came out and when it's empty
 - Checks when you last used your mouse/keyboard. Only the time, not what you pressed. Not a keylogger
 - Saves its settings and logs inside its own folder only
 
@@ -157,7 +159,7 @@ Just leave it running. Closing the window sends it to the tray where it keeps wo
 Settings save as soon as you change them.
 
 - Delivery check: 30 min by default
-- Turntable interval: 25 min by default. From my logs, notes build up at about 1 per minute and stop at around 30, so 25 felt safe
+- Turntable interval: 25 min by default. According to the game's log, notes build up at 1 per minute up to a max of 30, so 25 leaves some room
 - Wait until idle: 90 sec by default. It only moves once you haven't touched the mouse or keyboard for this long
 - Collect during fullscreen: off by default. Turn it on and it'll collect even while you're watching fullscreen YouTube, but the video will hitch for a second or two
 - X button hides to tray: turn it off and X just closes the app
@@ -171,7 +173,7 @@ It doesn't add itself to startup. If you want that, press Win+R, type shell:star
 - If the game is minimized it can't see the screen. Behind other windows is fine
 - Won't work while your screen is locked
 - Boxes you released yourself and left lying around won't get picked up
-- If the turntable gives 0 notes twice in a row, it'll remind you to redo the positions
+- If the turntable doesn't respond to clicks, it'll remind you to redo the positions
 - To uninstall, just delete the folder
 
 If it's clicking in weird places, redo the positions and check with Test capture. If the build fails, drop the error in the comments and I'll take a look.

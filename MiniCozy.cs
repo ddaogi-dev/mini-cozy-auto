@@ -146,7 +146,8 @@ static class T
         { "logBoxes",     new[] { "Clicked {0} box(es)", "택배 상자 클릭 {0}회 완료" } },
         { "logTT",        new[] { "Turntable: {0} clicks -> {1} notes", "턴테이블 클릭 {0}회 → 음표 {1}개" } },
         { "logInterrupt", new[] { "Mouse moved -> turntable stopped", "마우스 움직임 감지 → 턴테이블 중단" } },
-        { "warnTT",       new[] { "Turntable gave 0 notes {0} times in a row - check positions", "턴테이블 {0}번 연속 음표 0개 - 위치 설정 다시 해줘" } },
+        { "warnTT",       new[] { "Turntable didn't respond to clicks ({0}x) - check its position", "턴테이블이 클릭에 반응이 없음 ({0}회) - 턴테이블 위치 다시 잡아줘" } },
+        { "logOpened",    new[] { "Opened {0} delivery box(es)", "택배 {0}개 열었음" } },
         { "logPaused",    new[] { "Paused", "일시정지" } },
         { "logResumed",   new[] { "Resumed", "다시 시작" } },
         { "logCal",       new[] { "Positions: ", "위치 설정: " } },
@@ -232,6 +233,49 @@ static class Settings
     {
         string f = P(name);
         return File.Exists(f) ? File.ReadAllText(f) : null;
+    }
+}
+
+// 게임이 남기는 Player.log 읽기 (읽기만 함). 턴테이블 LP 획득/부족, 레벨업/박스 열기가 찍힘
+static class GameLog
+{
+    public static string LogPath
+    {
+        get
+        {
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(Directory.GetParent(local).FullName, "LocalLow", "TesseractStudio", "MiniCozyRoom", "Player.log");
+        }
+    }
+
+    public static bool Available { get { try { return File.Exists(LogPath); } catch { return false; } } }
+
+    public static long Mark() { try { return new FileInfo(LogPath).Length; } catch { return -1; } }
+
+    // pos 이후에 새로 쓰인 내용
+    public static string ReadFrom(ref long pos)
+    {
+        try
+        {
+            using (FileStream fs = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (pos < 0 || fs.Length < pos) pos = 0;   // 게임 재시작으로 로그가 새로 생긴 경우
+                fs.Seek(pos, SeekOrigin.Begin);
+                byte[] buf = new byte[fs.Length - pos];
+                int n = 0;
+                while (n < buf.Length) { int r = fs.Read(buf, n, buf.Length - n); if (r <= 0) break; n += r; }
+                pos += n;
+                return Encoding.UTF8.GetString(buf, 0, n);
+            }
+        }
+        catch { return ""; }
+    }
+
+    public static int Count(string text, string needle)
+    {
+        int c = 0, i = 0;
+        while ((i = text.IndexOf(needle, i, StringComparison.Ordinal)) >= 0) { c++; i += needle.Length; }
+        return c;
     }
 }
 
@@ -436,6 +480,7 @@ static class Game
     {
         Frame before = Shot(p);
         if (!GaugeGreen(before)) return 0;
+        long lp = GameLog.Mark();
         log(T.S("logGauge"));
         Click(p.X + (int)(p.Width * GaugeClickX), p.Y + (int)(p.Height * GaugeY), true);
         Thread.Sleep(1500);
@@ -448,24 +493,53 @@ static class Game
             clicks++;
             Thread.Sleep(900);
         }
+        if (lp >= 0)
+        {
+            Thread.Sleep(300);
+            string txt = GameLog.ReadFrom(ref lp);
+            int opened = GameLog.Count(txt, "박스를 열었습니다");
+            Match lv = Regex.Match(txt, "현재레벨 : (\\d+)", RegexOptions.RightToLeft);
+            if (opened > 0) log(T.F("logOpened", opened) + (lv.Success ? " (Lv." + lv.Groups[1].Value + ")" : ""));
+        }
         return clicks;
     }
 
     // 턴테이블: 음표 나오면 계속, 연속 N번 안 나오면 멈춤
+    // 턴테이블: 결과 { 받은 음표, 클릭 수, 상태(0=다 받음, 1=클릭에 반응 없음, 2=중단/상한) }
     public static int[] Turntable(Rectangle p, Action<string> log)
     {
         PointF t = TurntableXY();
         int tx = p.X + (int)(p.Width * t.X), ty = p.Y + (int)(p.Height * t.Y);
+        int notes = 0, total = 0, status = 2;
+
+        // 게임 로그가 있으면: "LP 획득" 줄을 세고, "LP가 부족" 나오면 바로 멈춤 (정확)
+        if (GameLog.Available)
+        {
+            long pos = GameLog.Mark();
+            int noReact = 0;
+            while (total < Settings.TTMaxTotal)
+            {
+                if (total > 0 && Interrupted(tx, ty, log)) break;
+                Click(tx, ty, false);
+                total++;
+                Thread.Sleep(450);
+                string txt = GameLog.ReadFrom(ref pos);
+                int got = GameLog.Count(txt, "LP 획득");
+                bool empty = txt.IndexOf("LP가 부족", StringComparison.Ordinal) >= 0;
+                notes += got;
+                if (got > 0 || empty) noReact = 0; else noReact++;
+                if (empty) { status = 0; break; }
+                if (noReact >= 8) { status = notes > 0 ? 0 : 1; break; }
+            }
+            return new int[] { notes, total, status };
+        }
+
+        // 로그가 없으면: 화면의 음표 숫자가 바뀌는지로 판단
         string last = CounterSig(Shot(p));
-        int notes = 0, miss = 0, total = 0;
+        int miss = 0;
         while (miss < Settings.TTMaxMiss && total < Settings.TTMaxTotal)
         {
-            if (total > 0)
-            {
-                Point c = W.Cursor();
-                if (Math.Abs(c.X - tx) > 15 || Math.Abs(c.Y - ty) > 15)
-                { UserInterrupted = true; log(T.S("logInterrupt")); break; }
-            }
+            if (total > 0 && Interrupted(tx, ty, log)) break;
             Click(tx, ty, false);
             total++;
             Thread.Sleep(500);
@@ -473,7 +547,16 @@ static class Game
             if (SigDiff(last, sig) > 4) { notes++; miss = 0; last = sig; }
             else miss++;
         }
-        return new int[] { notes, total };
+        if (miss >= Settings.TTMaxMiss) status = notes > 0 ? 0 : 1;
+        return new int[] { notes, total, status };
+    }
+
+    static bool Interrupted(int tx, int ty, Action<string> log)
+    {
+        Point c = W.Cursor();
+        if (Math.Abs(c.X - tx) > 15 || Math.Abs(c.Y - ty) > 15)
+        { UserInterrupted = true; log(T.S("logInterrupt")); return true; }
+        return false;
     }
 }
 
@@ -616,8 +699,10 @@ class Engine
                 File.AppendAllText(csv, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "," + Settings.TurntableSeconds + "," + elapsed + "," + clk + "," + notes + "\r\n");
             }
             catch { }
-            if (notes == 0 && !Game.UserInterrupted) ttZero++; else if (notes > 0) ttZero = 0;
-            if (ttZero >= 2)
+            int st = tt != null && tt.Length > 2 ? tt[2] : 0;
+            if (st == 1 && !Game.UserInterrupted) ttZero++; else if (notes > 0) ttZero = 0;
+            // 로그로 확인할 때는 한 번만 반응이 없어도 확실하니 바로 알림
+            if (ttZero >= (GameLog.Available ? 1 : 2))
             {
                 string w = T.F("warnTT", ttZero);
                 bool isNew = Warn == "";
