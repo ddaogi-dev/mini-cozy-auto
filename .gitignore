@@ -1,0 +1,8 @@
+*.exe
+settings.ini
+panel.json
+turntable_pos.json
+*.log
+*.log.old
+turntable_log.csv
+test_capture.png
