@@ -88,6 +88,13 @@
 
 안 되거나 이상하게 클릭하면 위치 설정 다시 하고 테스트 캡처로 확인해보세요. 빌드 에러 나면 댓글로 에러 내용 남겨주시면 봐드릴게요.
 
+## 업데이트
+
+틈틈이 고치고 있어요. 잘 안 되면 여기서 최신 버전 받아서 build.bat 다시 돌려주세요. 설정이랑 위치는 그대로 남아요.
+
+- 지금 버전: **v2026.12.15** (프로그램 창 제목에 버전이 나와요)
+- 바뀐 내용은 위쪽 커밋 목록(Commits)에서 볼 수 있어요
+
 ---
 
 <a id="english"></a>
@@ -180,6 +187,13 @@ It doesn't add itself to startup. If you want that, press Win+R, type shell:star
 
 If it's clicking in weird places, redo the positions and check with Test capture. If the build fails, drop the error in the comments and I'll take a look.
 
+
+## Updates
+
+I keep fixing things now and then. If something isn't working, grab the latest version here and run build.bat again. Your settings and positions are kept.
+
+- Current version: **v2026.12.15** (shown in the app's window title)
+- See what changed in the commit history (Commits) at the top
 
 ---
 

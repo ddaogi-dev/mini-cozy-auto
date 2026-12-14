@@ -710,7 +710,7 @@ class Engine
 
     public void Run()
     {
-        Log(T.F("logStart", Settings.CheckSeconds / 60, TTText(), Settings.IdleSeconds));
+        Log("v" + Program.Version + " " + T.F("logStart", Settings.CheckSeconds / 60, TTText(), Settings.IdleSeconds));
         while (!Quit)
         {
             try { Tick(); }
@@ -1216,7 +1216,7 @@ class MainForm : Form
     public MainForm(Engine eng, Icon icon)
     {
         this.eng = eng;
-        Text = T.S("app");
+        Text = T.S("app") + "  v" + Program.Version;
         Icon = icon;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -1561,6 +1561,8 @@ class TrayApp : ApplicationContext
 
 static class Program
 {
+    public const string Version = "2026.12.15";   // 업데이트할 때마다 날짜로 바꿈
+
     [STAThread]
     static void Main()
     {
