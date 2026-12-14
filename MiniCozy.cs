@@ -286,7 +286,8 @@ static class Game
     public const double GaugeY = 0.064;
     public static readonly double[] GaugeSampleX = { 0.17, 0.21, 0.25, 0.29, 0.33 };
     public const double GaugeClickX = 0.25;
-    public const double BoxX1 = 0.05, BoxX2 = 0.95, BoxY1 = 0.44, BoxY2 = 0.55;
+    // 상자 찾는 범위: 방마다 떨어지는 곳이 달라서 방 전체 + 그 아래까지
+    public const double BoxX1 = 0.03, BoxX2 = 0.97, BoxY1 = 0.15, BoxY2 = 0.56;
     public const double CntX1 = 0.80, CntX2 = 0.95, CntY1 = 0.056, CntY2 = 0.072;
     public static readonly PointF DefaultTT = new PointF(0.757f, 0.397f);
 
@@ -366,27 +367,80 @@ static class Game
         return n >= 3;
     }
 
-    // 우클릭 전후 화면을 비교해서 새로 생긴 것 = 상자 (배경/방 디자인과 무관)
-    public static List<Box> FindNewBoxes(Frame before, Frame now)
+    // ---- 상자 찾기: 우클릭 전후 화면 비교 ----
+    // 방 안에서 원래 움직이는 것(촛불, 조명, 캐릭터 등)은 우클릭 전에 미리 찾아서 빼고,
+    // 새로 생긴 덩어리만 상자 후보로 봄. 클릭 후 게임 로그로 진짜 상자였는지 확인.
+    public class Grid { public List<int> Xs = new List<int>(), Ys = new List<int>(); public int Step; }
+
+    public static Grid MakeGrid(int w, int h)
     {
-        int step = Math.Max(3, now.Width / 190);
-        double radius = now.Width * 0.05;
-        List<Box> boxes = new List<Box>();
+        Grid g = new Grid();
+        g.Step = Math.Max(3, w / 190);
+        for (int x = (int)(w * BoxX1); x < (int)(w * BoxX2); x += g.Step) g.Xs.Add(x);
+        for (int y = (int)(h * BoxY1); y < (int)(h * BoxY2); y += g.Step) g.Ys.Add(y);
+        return g;
+    }
+
+    public static bool[,] DiffMask(Frame a, Frame b, Grid g)
+    {
+        bool[,] m = new bool[g.Ys.Count, g.Xs.Count];
         int r1, g1, b1, r2, g2, b2;
-        int w = Math.Min(before.Width, now.Width), h = Math.Min(before.Height, now.Height);
-        for (int y = (int)(h * BoxY1); y < (int)(h * BoxY2); y += step)
-            for (int x = (int)(w * BoxX1); x < (int)(w * BoxX2); x += step)
+        for (int i = 0; i < g.Ys.Count; i++)
+            for (int j = 0; j < g.Xs.Count; j++)
             {
-                before.Get(x, y, out r1, out g1, out b1);
-                now.Get(x, y, out r2, out g2, out b2);
-                if (Math.Abs(r1 - r2) + Math.Abs(g1 - g2) + Math.Abs(b1 - b2) < 90) continue;
+                int x = Math.Min(g.Xs[j], Math.Min(a.Width, b.Width) - 1), y = Math.Min(g.Ys[i], Math.Min(a.Height, b.Height) - 1);
+                a.Get(x, y, out r1, out g1, out b1);
+                b.Get(x, y, out r2, out g2, out b2);
+                m[i, j] = Math.Abs(r1 - r2) + Math.Abs(g1 - g2) + Math.Abs(b1 - b2) >= 90;
+            }
+        return m;
+    }
+
+    // 원래 움직이는 곳 = 몇 장 사이에 바뀐 칸 (주변 2칸까지 넓힘)
+    public static bool[,] AnimMask(List<Frame> frames, Grid g)
+    {
+        int ny = g.Ys.Count, nx = g.Xs.Count;
+        bool[,] raw = new bool[ny, nx];
+        for (int k = 1; k < frames.Count; k++)
+        {
+            bool[,] d = DiffMask(frames[0], frames[k], g);
+            for (int i = 0; i < ny; i++) for (int j = 0; j < nx; j++) if (d[i, j]) raw[i, j] = true;
+        }
+        bool[,] m = new bool[ny, nx];
+        for (int i = 0; i < ny; i++)
+            for (int j = 0; j < nx; j++)
+            {
+                if (!raw[i, j]) continue;
+                for (int di = -2; di <= 2; di++)
+                    for (int dj = -2; dj <= 2; dj++)
+                    {
+                        int a = i + di, b = j + dj;
+                        if (a >= 0 && a < ny && b >= 0 && b < nx) m[a, b] = true;
+                    }
+            }
+        return m;
+    }
+
+    public static List<Box> FindNewBoxes(Frame before, Frame now, bool[,] anim, List<PointF> bad, Grid g)
+    {
+        bool[,] d = DiffMask(before, now, g);
+        double radius = now.Width * 0.035;
+        List<Box> boxes = new List<Box>();
+        for (int i = 0; i < g.Ys.Count; i++)
+            for (int j = 0; j < g.Xs.Count; j++)
+            {
+                if (!d[i, j] || (anim != null && anim[i, j])) continue;
+                int x = g.Xs[j], y = g.Ys[i];
+                bool skip = false;
+                foreach (PointF bp in bad) if (Math.Abs(bp.X - x) < radius * 1.5 && Math.Abs(bp.Y - y) < radius * 1.5) { skip = true; break; }
+                if (skip) continue;
                 Box found = null;
                 foreach (Box bx in boxes)
                     if (Math.Abs(bx.X - x) < radius && Math.Abs(bx.Y - y) < radius) { found = bx; break; }
                 if (found != null) { found.SX += x; found.SY += y; found.N++; found.X = found.SX / found.N; found.Y = found.SY / found.N; }
                 else boxes.Add(new Box { X = x, Y = y, SX = x, SY = y, N = 1 });
             }
-        boxes.RemoveAll(bx => bx.N < 40);   // 상자 하나 ≈ 250칸, 잔떨림/애니메이션은 작음
+        boxes.RemoveAll(bx => bx.N < 25);   // 상자 조각 하나 ≈ 60칸 이상, 잔떨림은 작음
         boxes.Sort((p1, p2) => p2.N.CompareTo(p1.N));
         return boxes;
     }
@@ -482,28 +536,47 @@ static class Game
     public static int Collect(Rectangle p, Action<string> log)
     {
         BoxMissed = false;
-        Frame before = Shot(p);
-        if (!GaugeGreen(before)) return 0;
+        Frame f0 = Shot(p);
+        if (!GaugeGreen(f0)) return 0;
+
+        // 우클릭 전에 원래 움직이는 곳 파악 (약 1.2초)
+        Grid g = MakeGrid(f0.Width, f0.Height);
+        List<Frame> frames = new List<Frame> { f0 };
+        for (int k = 0; k < 3; k++) { Thread.Sleep(400); frames.Add(Shot(p)); }
+        bool[,] anim = AnimMask(frames, g);
+        Frame before = frames[frames.Count - 1];
+
         long lp = GameLog.Mark();
+        bool useLog = lp >= 0;
         log(T.S("logGauge"));
         Click(p.X + (int)(p.Width * GaugeClickX), p.Y + (int)(p.Height * GaugeY), true);
         Thread.Sleep(1500);
-        int clicks = 0;
-        for (int i = 0; i < 12; i++)
+
+        int clicks = 0, opened = 0;
+        string lastLv = null;
+        List<PointF> bad = new List<PointF>();
+        for (int i = 0; i < 15; i++)
         {
-            List<Box> boxes = FindNewBoxes(before, Shot(p));
+            List<Box> boxes = FindNewBoxes(before, Shot(p), anim, bad, g);
             if (boxes.Count == 0) break;
-            Click(p.X + (int)boxes[0].X, p.Y + (int)boxes[0].Y, false);
+            Box t = boxes[0];
+            Click(p.X + (int)t.X, p.Y + (int)t.Y, false);
             clicks++;
             Thread.Sleep(900);
+            if (useLog)
+            {
+                string txt = GameLog.ReadFrom(ref lp);
+                int o = GameLog.Count(txt, "박스를 열었습니다");
+                Match lv = Regex.Match(txt, "현재레벨 : (\\d+)", RegexOptions.RightToLeft);
+                if (lv.Success) lastLv = lv.Groups[1].Value;
+                opened += o;
+                // 로그에 안 찍혔으면 상자가 아니었던 것 (움직이는 물건 등) → 다음부터 그 자리는 무시
+                if (o == 0) bad.Add(new PointF((float)t.X, (float)t.Y));
+            }
         }
-        if (lp >= 0)
+        if (useLog)
         {
-            Thread.Sleep(300);
-            string txt = GameLog.ReadFrom(ref lp);
-            int opened = GameLog.Count(txt, "박스를 열었습니다");
-            Match lv = Regex.Match(txt, "현재레벨 : (\\d+)", RegexOptions.RightToLeft);
-            if (opened > 0) log(T.F("logOpened", opened) + (lv.Success ? " (Lv." + lv.Groups[1].Value + ")" : ""));
+            if (opened > 0) log(T.F("logOpened", opened) + (lastLv != null ? " (Lv." + lastLv + ")" : ""));
             else BoxMissed = true;
         }
         else if (clicks == 0) BoxMissed = true;
