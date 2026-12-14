@@ -550,11 +550,12 @@ static class Game
         bool useLog = lp >= 0;
         log(T.S("logGauge"));
         Click(p.X + (int)(p.Width * GaugeClickX), p.Y + (int)(p.Height * GaugeY), true);
-        Thread.Sleep(1500);
+        Thread.Sleep(2500);   // 상자가 떨어지는 연출이 끝나야 클릭이 먹힘
 
         int clicks = 0, opened = 0;
         string lastLv = null;
         List<PointF> bad = new List<PointF>();
+        List<PointF> failedOnce = new List<PointF>();
         for (int i = 0; i < 15; i++)
         {
             List<Box> boxes = FindNewBoxes(before, Shot(p), anim, bad, g);
@@ -570,8 +571,14 @@ static class Game
                 Match lv = Regex.Match(txt, "현재레벨 : (\\d+)", RegexOptions.RightToLeft);
                 if (lv.Success) lastLv = lv.Groups[1].Value;
                 opened += o;
-                // 로그에 안 찍혔으면 상자가 아니었던 것 (움직이는 물건 등) → 다음부터 그 자리는 무시
-                if (o == 0) bad.Add(new PointF((float)t.X, (float)t.Y));
+                if (o > 0) { Thread.Sleep(700); continue; }   // 상자 열리는 연출 중엔 클릭이 씹혀서 잠깐 대기
+                // 안 열렸으면: 연출 때문에 씹혔을 수 있으니 같은 자리 한 번 더 시도,
+                // 두 번 연속 안 열리면 상자가 아닌 것(움직이는 물건 등)으로 보고 그 자리는 무시
+                PointF here = new PointF((float)t.X, (float)t.Y);
+                double rr = p.Width * 0.05;
+                int idx = failedOnce.FindIndex(q => Math.Abs(q.X - here.X) < rr && Math.Abs(q.Y - here.Y) < rr);
+                if (idx >= 0) { failedOnce.RemoveAt(idx); bad.Add(here); }
+                else { failedOnce.Add(here); Thread.Sleep(1000); }
             }
         }
         if (useLog)
