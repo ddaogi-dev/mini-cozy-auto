@@ -92,7 +92,7 @@
 
 틈틈이 고치고 있어요. 잘 안 되면 여기서 최신 버전 받아서 build.bat 다시 돌려주세요. 설정이랑 위치는 그대로 남아요.
 
-- 지금 버전: **v2026.12.15** (프로그램 창 제목에 버전이 나와요)
+- 지금 버전: **v2026.12.18** (프로그램 창 제목에 버전이 나와요)
 - 바뀐 내용은 위쪽 커밋 목록(Commits)에서 볼 수 있어요
 
 ---
@@ -192,7 +192,7 @@ If it's clicking in weird places, redo the positions and check with Test capture
 
 I keep fixing things now and then. If something isn't working, grab the latest version here and run build.bat again. Your settings and positions are kept.
 
-- Current version: **v2026.12.15** (shown in the app's window title)
+- Current version: **v2026.12.18** (shown in the app's window title)
 - See what changed in the commit history (Commits) at the top
 
 ---

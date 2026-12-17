@@ -602,20 +602,32 @@ static class Game
         if (GameLog.Available)
         {
             long pos = GameLog.Mark();
-            int noReact = 0;
-            while (total < Settings.TTMaxTotal)
+            // 빠르게 연타 (약 0.15초 간격). 반응 없음 판단은 클릭 수가 아니라 시간으로:
+            // 4초 동안 로그에 아무것도 안 찍히면 멈춤, 전체는 최대 4분
+            Stopwatch all = Stopwatch.StartNew(), quiet = Stopwatch.StartNew();
+            W.SetCursorPos(tx, ty);
+            Thread.Sleep(80);
+            while (all.ElapsedMilliseconds < 240000)
             {
                 if (total > 0 && Interrupted(tx, ty, log)) break;
-                Click(tx, ty, false);
+                W.mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+                Thread.Sleep(40);
+                W.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
                 total++;
-                Thread.Sleep(450);
+                Thread.Sleep(110);
                 string txt = GameLog.ReadFrom(ref pos);
                 int got = GameLog.Count(txt, "LP 획득");
                 bool empty = txt.IndexOf("LP가 부족", StringComparison.Ordinal) >= 0;
                 notes += got;
-                if (got > 0 || empty) noReact = 0; else noReact++;
-                if (empty) { status = 0; break; }
-                if (noReact >= 8) { status = notes > 0 ? 0 : 1; break; }
+                if (got > 0 || empty) quiet.Restart();
+                if (empty)
+                {
+                    // 마지막 클릭들 결과까지 반영
+                    Thread.Sleep(300);
+                    notes += GameLog.Count(GameLog.ReadFrom(ref pos), "LP 획득");
+                    status = 0; break;
+                }
+                if (quiet.ElapsedMilliseconds > 4000) { status = notes > 0 ? 0 : 1; break; }
             }
             return new int[] { notes, total, status };
         }
@@ -1561,7 +1573,7 @@ class TrayApp : ApplicationContext
 
 static class Program
 {
-    public const string Version = "2026.12.15";   // 업데이트할 때마다 날짜로 바꿈
+    public const string Version = "2026.12.18";   // 업데이트할 때마다 날짜로 바꿈
 
     [STAThread]
     static void Main()
